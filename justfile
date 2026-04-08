@@ -35,6 +35,10 @@ dev-shell-backend:
 dev-shell-frontend:
     {{dev}} exec frontend sh
 
+# psql в dev-базе
+dev-db:
+    {{dev}} exec db psql -U portal portal
+
 # Применить миграции
 dev-migrate:
     {{dev}} exec backend uv run manage.py migrate
@@ -85,13 +89,15 @@ shell-backend:
 shell-frontend:
     {{prod}} exec frontend sh
 
-# Резервная копия данных (SQLite + media)
+# psql в prod-базе
+db:
+    {{prod}} exec db psql -U portal portal
+
+# Резервная копия БД (SQL-дамп)
 backup:
     #!/usr/bin/env sh
     set -e
-    filename="backup-$(date +%Y%m%d-%H%M%S).tar.gz"
-    docker run --rm \
-        -v portal_backend_data:/data \
-        -v "$(pwd)":/backup \
-        alpine tar czf /backup/$filename -C /data .
+    filename="backup-$(date +%Y%m%d-%H%M%S).sql"
+    docker compose exec -T db \
+        pg_dump -U portal portal > "$filename"
     echo "Бэкап сохранён: $filename"

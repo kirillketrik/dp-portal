@@ -123,6 +123,9 @@ just backup
 | `DJANGO_SECRET_KEY`       | dev, prod | Секретный ключ Django |
 | `ADMIN_USERNAME`          | dev, prod | Логин администратора |
 | `ADMIN_PASSWORD`          | dev, prod | Пароль администратора |
+| `POSTGRES_DB`             | dev, prod | Имя базы данных (по умолчанию: `portal`) |
+| `POSTGRES_USER`           | dev, prod | Пользователь PostgreSQL (по умолчанию: `portal`) |
+| `POSTGRES_PASSWORD`       | dev, prod | Пароль PostgreSQL |
 | `ALLOWED_HOSTS`           | prod      | Домены через запятую: `example.com` |
 | `CORS_ALLOWED_ORIGINS`    | prod      | Полные URL через запятую: `https://example.com` |
 | `NEXT_PUBLIC_BACKEND_URL` | prod      | Публичный адрес сайта: `http://example.com` |

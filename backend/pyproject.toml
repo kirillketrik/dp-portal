@@ -10,6 +10,7 @@ dependencies = [
     "djangorestframework>=3.17.1",
     "djangorestframework-simplejwt>=5.5.1",
     "gunicorn>=25.3.0",
+    "psycopg[binary]>=3.2.0",
     "pillow>=12.2.0",
     "python-dotenv>=1.2.2",
     "uuid6>=2025.0.1",
