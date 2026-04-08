@@ -1,6 +1,6 @@
 # Портал «Допризывная подготовка»
 
-Django 6 + Next.js 16 · уч. портал Лицея МВД Республики Беларусь.
+Django 6 + Next.js 16 · учебный портал Лицея МВД Республики Беларусь.
 
 ---
 
@@ -8,150 +8,126 @@ Django 6 + Next.js 16 · уч. портал Лицея МВД Республик
 
 ```
 portal/
-├── backend/          # Django REST API
-├── frontend/         # Next.js приложение
-├── nginx/            # nginx.conf для прода
+├── backend/                    # Django REST API
+├── frontend/                   # Next.js приложение
+├── nginx/nginx.conf            # конфиг nginx для прода
 ├── docker-compose.yml          # prod
 ├── docker-compose.dev.yml      # dev
-├── .env.example                # шаблон env для dev
-└── .env.prod.example           # шаблон env для prod
+├── .env.example                # шаблон переменных для dev
+├── .env.prod.example           # шаблон переменных для prod
+├── Makefile
+└── justfile
 ```
 
 ---
 
-## Локальная разработка (без Docker)
+## Требования
 
-### Требования
-- Python ≥ 3.12, [uv](https://github.com/astral-sh/uv)
-- Node.js ≥ 20, pnpm ≥ 10
-
-### Запуск
-
-```bash
-# 1. Зависимости
-make install
-
-# 2. Миграции + создание администратора
-#    Нужен файл backend/.env с DJANGO_SECRET_KEY, ADMIN_USERNAME, ADMIN_PASSWORD
-cp .env.example backend/.env
-
-make setup
-
-# 3. Запуск (два терминала)
-make dev-backend    # http://localhost:8000
-make dev-frontend   # http://localhost:3000
-```
-
-Формат `backend/.env`:
-```env
-DJANGO_SECRET_KEY=any-dev-secret
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin
-```
+- Docker ≥ 24
+- Docker Compose V2 (`docker compose`, не `docker-compose`)
 
 ---
 
-## Docker — разработка (`docker-compose.dev.yml`)
+## Dev
 
 Горячая перезагрузка кода без пересборки образов.
 
-### Требования
-- Docker ≥ 24, Docker Compose V2
-
-### Запуск
-
 ```bash
-# 1. Создать .env из шаблона
+# 1. Создать .env
 cp .env.example .env
-# Отредактировать .env: задать DJANGO_SECRET_KEY, ADMIN_USERNAME, ADMIN_PASSWORD
+# Задать DJANGO_SECRET_KEY, ADMIN_USERNAME, ADMIN_PASSWORD
 
-# 2. Поднять сервисы
-docker compose -f docker-compose.dev.yml up --build
+# 2. Запустить
+make dev
+# или
+just dev
 ```
 
-| Адрес                    | Описание           |
-|--------------------------|--------------------|
-| http://localhost:3000    | Сайт               |
-| http://localhost:3000/admin | Админка         |
-| http://localhost:8000    | Django API (прямой)|
+| Адрес                       | Описание            |
+|-----------------------------|---------------------|
+| http://localhost:3000       | Сайт                |
+| http://localhost:3000/admin | Админ-панель        |
+| http://localhost:8000       | Django API (прямой) |
 
-### Остановка
+### Полезные команды (dev)
+
 ```bash
-docker compose -f docker-compose.dev.yml down
+make dev-logs                  # логи всех сервисов
+make dev-logs s=backend        # логи одного сервиса
+make dev-migrate               # применить миграции
+make dev-makemigrations app=catalog  # создать миграцию
+make dev-admin                 # пересоздать администратора
+make dev-shell-backend         # sh в контейнере backend
+make dev-down                  # остановить
+```
+
+```bash
+just dev-logs backend          # то же через just
+just dev-shell                 # Django shell
+just dev-makemigrations catalog
 ```
 
 ---
 
-## Docker — продакшн (`docker-compose.yml`)
+## Prod
 
-nginx (порт 80) → Next.js + gunicorn. Данные хранятся в именованном томе `backend_data`.
-
-### Требования
-- Docker ≥ 24, Docker Compose V2
-- Открытый порт 80 на сервере
-
-### Запуск
+nginx (порт 80) → Next.js + gunicorn. Данные — в томе `backend_data`.
 
 ```bash
-# 1. Создать .env.prod из шаблона
+# 1. Создать .env.prod
 cp .env.prod.example .env.prod
-# Обязательно задать:
-#   DJANGO_SECRET_KEY  — длинная случайная строка
-#   ALLOWED_HOSTS      — домен(ы) через запятую, напр. example.com
-#   CORS_ALLOWED_ORIGINS — полный URL(ы) через запятую, напр. https://example.com
-#   ADMIN_USERNAME / ADMIN_PASSWORD
-#   NEXT_PUBLIC_BACKEND_URL — публичный адрес сайта, напр. http://example.com
+# Обязательно задать все переменные (см. ниже)
 
-# 2. Собрать и запустить
-docker compose up --build -d
-
-# 3. Проверить логи
-docker compose logs -f
+# 2. Запустить
+make up
+# или
+just up
 ```
 
-Сайт будет доступен на **http://your-domain** (порт 80).
+Сайт доступен на **http://your-domain**.
 
-### Обновление приложения
+### Обновление
 
 ```bash
-git pull
-docker compose up --build -d
+git pull && make up
 ```
 
-### Резервная копия данных
+### Полезные команды (prod)
+
+```bash
+make logs                      # логи всех сервисов
+make logs s=backend            # логи одного сервиса
+make restart                   # перезапустить сервисы
+make shell-backend             # sh в контейнере backend
+make backup                    # резервная копия данных
+make down                      # остановить (данные сохраняются)
+```
+
+### Резервная копия
 
 SQLite и медиафайлы хранятся в томе `backend_data`:
-```bash
-# Найти путь к тому
-docker volume inspect portal_backend_data
 
-# Простой бэкап
-docker run --rm \
-  -v portal_backend_data:/data \
-  -v $(pwd):/backup \
-  alpine tar czf /backup/backup-$(date +%Y%m%d).tar.gz -C /data .
-```
-
-### Остановка
 ```bash
-docker compose down          # сохранить данные
-docker compose down -v       # удалить данные (осторожно!)
+make backup
+# или
+just backup
+# Файл backup-YYYYMMDD-HHMMSS.tar.gz создаётся в корне проекта
 ```
 
 ---
 
 ## Переменные окружения
 
-| Переменная               | Обязательна | Описание |
-|--------------------------|-------------|----------|
-| `DJANGO_SECRET_KEY`      | да          | Секретный ключ Django |
-| `ALLOWED_HOSTS`          | prod        | Допустимые хосты через запятую |
-| `CORS_ALLOWED_ORIGINS`   | prod        | Разрешённые origin'ы через запятую |
-| `ADMIN_USERNAME`         | да          | Логин администратора |
-| `ADMIN_PASSWORD`         | да          | Пароль администратора |
-| `NEXT_PUBLIC_BACKEND_URL`| да          | URL бэкенда (доступный браузеру) |
+| Переменная                | Где нужна | Описание |
+|---------------------------|-----------|----------|
+| `DJANGO_SECRET_KEY`       | dev, prod | Секретный ключ Django |
+| `ADMIN_USERNAME`          | dev, prod | Логин администратора |
+| `ADMIN_PASSWORD`          | dev, prod | Пароль администратора |
+| `ALLOWED_HOSTS`           | prod      | Домены через запятую: `example.com` |
+| `CORS_ALLOWED_ORIGINS`    | prod      | Полные URL через запятую: `https://example.com` |
+| `NEXT_PUBLIC_BACKEND_URL` | prod      | Публичный адрес сайта: `http://example.com` |
 
-> **prod**: `NEXT_PUBLIC_BACKEND_URL` задаётся в `.env.prod` и передаётся как `--build-arg` при сборке образа фронтенда. Значение должно быть публичным адресом сайта — им пользуется как браузер, так и Next.js SSR через внутренний proxy nginx.
+> `NEXT_PUBLIC_BACKEND_URL` передаётся как build-arg при сборке фронтенда и вшивается в бандл. Должен совпадать с адресом, на котором работает nginx.
 
 ---
 
